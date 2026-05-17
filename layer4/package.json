@@ -1,0 +1,42 @@
+{
+  "name": "@layer4/execution-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Layer 4 Execution Engine � value transfer boundary (gates per layer 4 integration gates.md)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest",
+    "deploy:sepolia": "cd ../layer3 && forge script script/DeploySepolia.s.sol:DeploySepolia --rpc-url sepolia --broadcast --slow -vvv",
+    "deploy:sepolia:simulate": "cd ../layer3 && forge script script/DeploySepolia.s.sol:DeploySepolia --rpc-url sepolia -vvv",
+    "e2e:sepolia": "powershell -ExecutionPolicy Bypass -File ./scripts/sepolia-e2e.ps1",
+    "operator:sepolia": "npm run build && node ./dist/scripts/run-sepolia-operator.js",
+    "l3:trigger:sepolia": "cd ../layer3 && forge script script/SepoliaL3Trigger.s.sol:SepoliaL3Trigger --rpc-url sepolia --broadcast --slow -vvv",
+    "l2-l3:groq:sepolia": "cd ../layer2 && npm run l2-l3:sepolia",
+    "groq:l4-l5:sepolia": "powershell -ExecutionPolicy Bypass -File ./scripts/sepolia-groq-l4-l5.ps1",
+    "natural:sepolia": "powershell -ExecutionPolicy Bypass -File ./scripts/sepolia-natural-path.ps1",
+    "natural:full:sepolia": "powershell -ExecutionPolicy Bypass -File ../scripts/sepolia-full-natural-path.ps1",
+    "verify:sepolia": "cd ../layer3 && forge script script/DeploySepolia.s.sol:DeploySepolia --rpc-url sepolia --broadcast --verify --slow -vvv"
+  },
+  "dependencies": {
+    "viem": "^2.21.44",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

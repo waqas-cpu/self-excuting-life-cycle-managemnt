@@ -1,0 +1,12 @@
+{
+  "auditCoordinator": "0xa72eFbb8AaBbc4472f84BC8de234ba8eEF0ad555",
+  "auditTrailRegistry": "0xD71C5199781eCE17cbbC2a08EE7886104E5D638C",
+  "chainId": 11155111,
+  "deployer": "0xcB3e2A0d6C50E4Fb6Da0575bbB6f859D594ED526",
+  "disputeResolution": "0xDD03F6f79b493f595A477350930154Fc2a9Fe04b",
+  "eventSourcing": "0x5caf7344AAE349992b352fdb934b5DF0527E673e",
+  "immutableEventLog": "0x4B35eD0B581E1d63c69f30dd26eF04A2a012dE59",
+  "regulatoryRegistry": "0x556CD76e4F1878Fb324CfF37eDB42A8c3B5A83B9",
+  "settlementHub": "0x7Afc043857538B2905a499173122A2d76f16E89C",
+  "zkProofAnchor": "0x4cfe3354310dA8f917815124Eb1483B4390B9aD4"
+}

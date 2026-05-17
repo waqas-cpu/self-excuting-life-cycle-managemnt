@@ -1,0 +1,30 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.25"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+
+remappings = [
+    "@openzeppelin/=lib/openzeppelin-contracts/",
+    "forge-std/=lib/openzeppelin-contracts/lib/forge-std/src/",
+    "@layer3/=src/",
+    "@layer4/=../layer4/src/",
+]
+
+fs_permissions = [
+    { access = "read-write", path = "../layer4" },
+]
+
+[rpc_endpoints]
+sepolia = "${SEPOLIA_RPC_URL}"
+
+# Set ETHERSCAN_API_KEY when running: forge script ... --verify --etherscan-api-key $ETHERSCAN_API_KEY
+
+[profile.script]
+via_ir = true
+
+[fmt]
+line_length = 100

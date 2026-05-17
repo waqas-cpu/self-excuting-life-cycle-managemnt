@@ -1,0 +1,34 @@
+{
+  "name": "@layer1/oracle-aggregation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Layer 1 - Oracle aggregation, attestation, ZK-ready output (Self-Executing Contract Lifecycle Manager)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "npm run build && vitest run --coverage"
+  },
+  "dependencies": {
+    "viem": "^2.21.44",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "@vitest/coverage-v8": "^2.1.4",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "@layer2/ai-interpretation-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Layer 2 AI Interpretation Engine (gates per layer 2 integration gates.md)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest",
+    "l2-l3:sepolia": "npm run build && node ./scripts/run-sepolia-l2-l3.ts",
+    "groq:full:sepolia": "npm run l2-l3:sepolia && powershell -ExecutionPolicy Bypass -File ../layer4/scripts/sepolia-groq-l4-l5.ps1"
+  },
+  "dependencies": {
+    "circomlib": "2.0.5",
+    "circomlibjs": "0.1.7",
+    "ffjavascript": "0.2.63",
+    "snarkjs": "0.7.5",
+    "viem": "^2.21.44",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

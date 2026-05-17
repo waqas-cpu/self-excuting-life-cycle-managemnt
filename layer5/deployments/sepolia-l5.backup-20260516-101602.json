@@ -1,0 +1,12 @@
+{
+  "chainId": 11155111,
+  "immutableEventLog": "0x81de4aae3e1c0d044a35372b3e1034297aed7fd9",
+  "eventSourcing": "0x766f24b1acbe33c6576604741a7c891c6c76d928",
+  "auditTrailRegistry": "0xe3f3d6801836f4de4dfc3083af1224509c13af2f",
+  "zkProofAnchor": "0x4cc275164ca417943baba08fac582966c667ef98",
+  "regulatoryRegistry": "0xad4015aa85c0bcb52f29a0b7cddc923a8bdda959",
+  "disputeResolution": "0x708173d043daffc7a9f84f396dab7bd41dd60bf6",
+  "settlementHub": "0xcab421a01bf45d96f64fb36dbc55cf29d57d6eeb",
+  "auditCoordinator": "0x0b884b134eb8a832fc77854c52250d35be71261b",
+  "deployer": "0xcB3e2A0d6C50E4Fb6Da0575bbB6f859D594ED526"
+}

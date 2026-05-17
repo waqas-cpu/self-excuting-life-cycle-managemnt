@@ -1,0 +1,13 @@
+[
+  {
+    "type": "event",
+    "name": "ReportAnchored",
+    "inputs": [
+      { "name": "contractId", "type": "bytes32", "indexed": true },
+      { "name": "reportHash", "type": "bytes32", "indexed": false },
+      { "name": "jurisdictionHash", "type": "bytes32", "indexed": false },
+      { "name": "filedAt", "type": "uint64", "indexed": false },
+      { "name": "templateCidHash", "type": "bytes32", "indexed": false }
+    ]
+  }
+]

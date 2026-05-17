@@ -1,0 +1,26 @@
+{
+  "name": "layer0-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "l0-core",
+    "l0-v1-ingestion",
+    "l0-v2-normalization",
+    "l0-v3-attestation",
+    "l0-v4-quality",
+    "l0-v5-anchoring",
+    "l0-v6-handoff"
+  ],
+  "scripts": {
+    "build": "npx tsc -b tsconfig.build.json",
+    "test": "npm run build && vitest run",
+    "test:coverage": "npm run build && vitest run --coverage",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "@vitest/coverage-v8": "^2.1.4",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}

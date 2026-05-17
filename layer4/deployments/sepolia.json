@@ -1,0 +1,23 @@
+{
+  "chainId": 11155111,
+  "network": "sepolia",
+  "deployedAt": 1778923392,
+  "deployer": "0xcB3e2A0d6C50E4Fb6Da0575bbB6f859D594ED526",
+  "executor": "0xcB3e2A0d6C50E4Fb6Da0575bbB6f859D594ED526",
+  "modelVersion": "0x163fdf8c0c44108c852c75151da1e17e326d4aaf542ac4c9436774562344a563",
+  "conditionRegistry": "0x9412980ff34b96497Ed1104E772B0b5d86787D8F",
+  "zkVerifierRouter": "0x1da7c656E97943d0D338cBC3A91F030c70A89A7D",
+  "mockZkVerifier": "0x18AC6B2Dc4160A90bAe0B089d50580181FC48065",
+  "contractEngine": "0x059c88B5229e07DA588b56cEA299562A51A5aab2",
+  "executionAuthorizer": "0xfFa48D72f410EFC3Be112308093B1117f1F428d8",
+  "lifecycleBridge": "0x238b2c0F7B0e650b5A938858A5A71952feF145FF",
+  "complianceChecker": "0xB36CB4185d5032aDDCaaB2737c5902962B5866FF",
+  "identityRegistry": "0x0A626e432D4A901892e655703e74a5E66eC35504",
+  "l4ZkVerifierAdapter": "0x090cc8620132b58D7ea4a8693b4058946317a750",
+  "zkProofArchive": "0x15fE7aB8399517299ce84E671DedB302a7Eb64B4",
+  "regulatoryReporter": "0x6AaAFCF9a4f254CcC17B78d9AF1b1D5E592986F5",
+  "executionEngine": "0xbb870d7b202D85c1Dc99E6B00CCcD692AA762a6b",
+  "safe": "0xe09D4Da4507d999fA31346Ea4beee9BED22f0905",
+  "safeExecutionModule": "0xf7A7d00A1BD91eC8ad2c970773BEeDb539e049a2",
+  "confirmationsRequired": 12
+}

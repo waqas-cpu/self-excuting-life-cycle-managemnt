@@ -1,0 +1,45 @@
+{
+  "name": "@layer5/audit-trail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Layer 5 audit trail indexing, correlation, regulatory export",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest",
+    "forge:test": "forge test -vv",
+    "deploy:sepolia": "forge script script/DeploySepoliaL5.s.sol:DeploySepoliaL5 --rpc-url sepolia --broadcast --slow -vvv",
+    "finalize:sepolia": "forge script script/SepoliaL5Finalize.s.sol:SepoliaL5Finalize --rpc-url sepolia --broadcast --slow -vvv",
+    "grant-roles:sepolia": "forge script script/GrantSepoliaL5Roles.s.sol:GrantSepoliaL5Roles --rpc-url sepolia --broadcast --slow -vvv",
+    "natural:l5": "powershell -ExecutionPolicy Bypass -File ./scripts/sepolia-l5-natural-path.ps1",
+    "redeploy:sepolia": "powershell -ExecutionPolicy Bypass -File ./scripts/redeploy-sepolia.ps1",
+    "subgraph:prepare": "node ./subgraph/prepare-manifest.mjs",
+    "natural:full:sepolia": "powershell -ExecutionPolicy Bypass -File ../scripts/sepolia-full-natural-path.ps1",
+    "index:sepolia": "npm run build && node ./dist/scripts/run-sepolia-indexer.js"
+  },
+  "dependencies": {
+    "viem": "^2.21.44",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

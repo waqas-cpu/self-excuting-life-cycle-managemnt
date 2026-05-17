@@ -1,0 +1,14 @@
+[
+  {
+    "type": "event",
+    "name": "ProofAnchored",
+    "inputs": [
+      { "name": "contractId", "type": "bytes32", "indexed": true },
+      { "name": "evalIndex", "type": "uint256", "indexed": true },
+      { "name": "inputHash", "type": "bytes32", "indexed": false },
+      { "name": "outputCommitment", "type": "bytes32", "indexed": false },
+      { "name": "txHash", "type": "bytes32", "indexed": false },
+      { "name": "ipfsCidHash", "type": "bytes32", "indexed": false }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "contractId": "0x521c7e72bb43658492546a981089d1315945b6b32250fcb544d9b96999734d42",
+  "conditionId": "0x534c67de3c716ff683c36fb4a855b253d96ec45ffeab06487c2c376a1ccdf00e",
+  "inputHash": "0xa9c12c37bfc0c45f373428bacbb2e0f4cc70f83c51f94d59108688d2a8d0cfb5",
+  "outputCommitment": "0x0740fd2b6448008bbf0ef95a413cd4bf7209af86bc792ae3fc075de375bda427",
+  "confidenceBps": 9400,
+  "met": true,
+  "hasMultiModelConsensus": true,
+  "modelVersion": "0x163fdf8c0c44108c852c75151da1e17e326d4aaf542ac4c9436774562344a563",
+  "disputeDeadline": "1779007704",
+  "fsmState": 4,
+  "submitTxHash": "0x8bcc39a733786fc4a98ed587a229a89616ff66635d452fc943365fd29473d20f",
+  "groqRawResponsePreview": "{\"met\":true,\"confidence\":0.94,\"reasoning\":\"all values >= 100\",\"evidence\":[{\"source\":\"sepolia-oracle-1\",\"roundId\":\"1\"},{\"source\":\"sepolia-oracle-2\",\"roundId\":\"2\"},{\"source\":\"sepolia-oracle-3\",\"roundId\":\"3\"}]}"
+}

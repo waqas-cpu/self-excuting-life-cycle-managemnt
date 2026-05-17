@@ -1,0 +1,13 @@
+[
+  {
+    "type": "event",
+    "name": "DisputeRaised",
+    "inputs": [
+      { "name": "contractId", "type": "bytes32", "indexed": true },
+      { "name": "disputeId", "type": "bytes32", "indexed": true },
+      { "name": "challenger", "type": "address", "indexed": true },
+      { "name": "bondAmount", "type": "uint256", "indexed": false },
+      { "name": "reasonHash", "type": "bytes32", "indexed": false }
+    ]
+  }
+]

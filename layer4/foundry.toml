@@ -1,0 +1,25 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+solc_version = "0.8.25"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+deny_warnings = true
+
+remappings = [
+    "@openzeppelin/=lib/openzeppelin-contracts/",
+    "forge-std/=lib/forge-std/src/",
+    "@layer3/=../layer3/src/",
+    "@layer4/=src/",
+]
+
+fs_permissions = [
+    { access = "read", path = ".." },
+    { access = "read", path = "../layer3" },
+]
+
+[fmt]
+line_length = 100

@@ -1,0 +1,14 @@
+{
+  "name": "@layer5/subgraph",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepare": "node ./prepare-manifest.mjs",
+    "codegen": "npm run prepare && graph codegen",
+    "build": "npm run codegen && graph build"
+  },
+  "devDependencies": {
+    "@graphprotocol/graph-cli": "^0.97.0",
+    "@graphprotocol/graph-ts": "^0.35.1"
+  }
+}

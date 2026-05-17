@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.env.local
+cache/
+out/
+broadcast/
+node_modules/
+dist/
+logs/

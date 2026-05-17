@@ -1,0 +1,5 @@
+export type AmbiguityType =
+  | "CONTINUOUS_THRESHOLD"
+  | "QUALITATIVE"
+  | "MULTI_FACTOR"
+  | "TEMPORAL_SEQUENCE";

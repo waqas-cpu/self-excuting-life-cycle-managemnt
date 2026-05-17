@@ -1,0 +1,27 @@
+[
+  {
+    "type": "event",
+    "name": "StateTransitioned",
+    "inputs": [
+      { "name": "contractId", "type": "bytes32", "indexed": true },
+      { "name": "fromState", "type": "uint8", "indexed": true },
+      { "name": "toState", "type": "uint8", "indexed": true },
+      { "name": "timestamp", "type": "uint256", "indexed": false },
+      { "name": "triggerHash", "type": "bytes32", "indexed": false },
+      { "name": "zkProofCommitment", "type": "bytes32", "indexed": false }
+    ]
+  },
+  {
+    "type": "event",
+    "name": "ConditionTriggered",
+    "inputs": [
+      { "name": "contractId", "type": "bytes32", "indexed": true },
+      { "name": "fromState", "type": "uint8", "indexed": true },
+      { "name": "toState", "type": "uint8", "indexed": true },
+      { "name": "actor", "type": "address", "indexed": false },
+      { "name": "proofHash", "type": "bytes32", "indexed": false },
+      { "name": "timestamp", "type": "uint64", "indexed": false },
+      { "name": "blockNumber", "type": "uint256", "indexed": false }
+    ]
+  }
+]

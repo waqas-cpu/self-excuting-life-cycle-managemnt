@@ -1,0 +1,49 @@
+# GATE-L5-001 / RULE-L5-LOG-02 scaffold (deploy subgraph separately)
+type ContractLifecycle @entity {
+  id: ID!
+  contractId: Bytes!
+  terminalState: String
+  events: [LifecycleEvent!]! @derivedFrom(field: "lifecycle")
+}
+
+type LifecycleEvent @entity {
+  id: ID!
+  lifecycle: ContractLifecycle!
+  contractId: Bytes!
+  fromState: Int!
+  toState: Int!
+  actor: Bytes!
+  proofHash: Bytes!
+  timestamp: BigInt!
+  blockNumber: BigInt!
+  logIndex: BigInt!
+}
+
+type ProofAnchor @entity {
+  id: ID!
+  contractId: Bytes!
+  evalIndex: BigInt!
+  proofId: Bytes!
+  settlementTxHash: Bytes!
+  ipfsCidHash: Bytes!
+}
+
+type RegulatoryReport @entity {
+  id: ID!
+  contractId: Bytes!
+  reportHash: Bytes!
+  jurisdictionHash: Bytes!
+  templateCidHash: Bytes!
+  filedAt: BigInt!
+}
+
+type DisputeRecord @entity {
+  id: ID!
+  contractId: Bytes!
+  disputeId: Bytes!
+  challenger: Bytes!
+  bondAmount: BigInt!
+  reasonHash: Bytes!
+  blockNumber: BigInt!
+  txHash: Bytes!
+}

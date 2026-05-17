@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Self-Executing Contract Lifecycle Manager · Architecture</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg0:#060d1a;--bg1:#09122x;--bg1:#091220;--bg2:#0d1830;--surface:#101e32;--surface2:#152540;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.14);
+  --oracle:#00c9a7;--oracle-dim:rgba(0,201,167,0.12);
+  --ai:#f59e0b;--ai-dim:rgba(245,158,11,0.12);
+  --zk:#8b5cf6;--zk-dim:rgba(139,92,246,0.12);
+  --contract:#3b9eff;--contract-dim:rgba(59,158,255,0.10);
+  --exec:#10b981;--exec-dim:rgba(16,185,129,0.10);
+  --settle:#c084fc;--settle-dim:rgba(192,132,252,0.10);
+  --danger:#ef4444;--warn:#f59e0b;
+  --text:#ddd8cc;--text2:#8a8781;--text3:#46443f;
+  --mono:'SF Mono','Fira Code','Courier New',monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+}
+html{background:var(--bg0);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6}
+body{min-height:100vh}
+
+/* HEADER */
+.header{padding:2.5rem 2rem 1.5rem;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#060d1a 0%,#08111f 100%)}
+.header-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.header-badge{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;color:var(--oracle);background:var(--oracle-dim);border:1px solid rgba(0,201,167,0.25);padding:3px 10px;border-radius:3px;text-transform:uppercase;white-space:nowrap}
+h1{font-size:1.8rem;font-weight:600;letter-spacing:-0.02em;color:#f0ece0;margin-top:0.75rem;line-height:1.2}
+.subtitle{color:var(--text2);font-size:0.85rem;margin-top:0.5rem;max-width:620px;line-height:1.6}
+.meta-row{display:flex;gap:2rem;margin-top:1.2rem;flex-wrap:wrap}
+.meta-item{display:flex;flex-direction:column;gap:2px}
+.meta-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em}
+.meta-val{font-size:13px;color:var(--text)}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg1);padding:0 2rem;overflow-x:auto}
+.tab{font-family:var(--mono);font-size:11px;letter-spacing:0.06em;text-transform:uppercase;padding:0.9rem 1.2rem;cursor:pointer;border-bottom:2px solid transparent;color:var(--text2);transition:all 0.15s;white-space:nowrap;background:none;border-top:none;border-left:none;border-right:none;outline:none}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--ai);border-bottom-color:var(--ai)}
+
+/* CONTENT */
+.content{display:none;padding:2rem}
+.content.active{display:block}
+
+/* SECTION LABELS */
+.section-label{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text3);margin-bottom:1rem}
+.section-title{font-size:1.1rem;font-weight:600;color:#f0ece0;margin-bottom:0.4rem}
+.section-desc{color:var(--text2);font-size:0.85rem;line-height:1.6;margin-bottom:1.5rem;max-width:720px}
+
+/* ARCHITECTURE SVG CONTAINER */
+.arch-container{background:var(--bg1);border:1px solid var(--border);border-radius:8px;overflow:auto;margin-bottom:2rem}
+.arch-legend{display:flex;gap:1.5rem;flex-wrap:wrap;padding:1rem 1.5rem;border-bottom:1px solid var(--border);background:var(--bg0)}
+.legend-item{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:0.06em;text-transform:uppercase;color:var(--text2)}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* PIPELINE STEPS */
+.pipeline{display:flex;flex-direction:column;gap:0}
+.pipe-step{display:flex;gap:0;position:relative}
+.pipe-step:not(:last-child)::after{content:'';position:absolute;left:22px;top:100%;width:2px;height:24px;background:linear-gradient(180deg,var(--border2) 0%,transparent 100%);z-index:1}
+.pipe-num{font-family:var(--mono);font-size:11px;color:var(--bg0);background:var(--ai);width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;margin-top:2px;margin-right:1rem}
+.pipe-body{flex:1;padding:1rem 1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;margin-bottom:1.5rem}
+.pipe-name{font-size:0.9rem;font-weight:600;color:#f0ece0;margin-bottom:0.3rem}
+.pipe-desc{font-size:0.8rem;color:var(--text2);line-height:1.5}
+.pipe-code{margin-top:0.75rem;background:var(--bg0);border:1px solid var(--border);border-radius:4px;padding:0.75rem;font-family:var(--mono);font-size:11px;color:var(--oracle);line-height:1.7}
+.pipe-code .k{color:var(--zk)}.pipe-code .v{color:var(--ai)}.pipe-code .c{color:var(--text3)}
+
+/* CONFIDENCE ROUTING */
+.route-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:1rem 0}
+.route-card{padding:1rem;border-radius:6px;border:1px solid}
+.route-card.high{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.2)}
+.route-card.med{background:rgba(245,158,11,0.07);border-color:rgba(245,158,11,0.2)}
+.route-card.low{background:rgba(59,158,255,0.07);border-color:rgba(59,158,255,0.2)}
+.route-card.dispute{background:rgba(239,68,68,0.07);border-color:rgba(239,68,68,0.2)}
+.route-threshold{font-family:var(--mono);font-size:1.1rem;font-weight:700;margin-bottom:4px}
+.route-label{font-size:0.8rem;color:var(--text2);margin-bottom:6px}
+.route-action{font-size:0.78rem;color:var(--text);line-height:1.4}
+
+/* LIFECYCLE STATES */
+.states-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:2rem}
+.state-card{padding:0.85rem 1rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all 0.15s}
+.state-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.state-card.selected{border-color:var(--ai);background:rgba(245,158,11,0.07)}
+.state-tag{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.1em;padding:2px 7px;border-radius:2px;display:inline-block;margin-bottom:6px}
+.state-name{font-size:0.85rem;font-weight:600;color:#f0ece0;margin-bottom:3px}
+.state-desc{font-size:0.75rem;color:var(--text2);line-height:1.4}
+.state-detail{background:var(--surface);border:1px solid var(--border2);border-radius:6px;padding:1.25rem;margin-bottom:2rem}
+.detail-row{display:grid;grid-template-columns:120px 1fr;gap:0.5rem 1rem;margin-bottom:0.4rem;font-size:0.82rem}
+.detail-k{color:var(--text3);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.06em;padding-top:2px}
+.detail-v{color:var(--text)}
+
+/* FIRST PRINCIPLES */
+.fp-step{display:flex;gap:1rem;margin-bottom:1.5rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border)}
+.fp-step:last-child{border-bottom:none}
+.fp-num{font-family:var(--mono);font-size:0.65rem;color:var(--text3);width:32px;padding-top:4px;flex-shrink:0;text-align:right;letter-spacing:0.06em}
+.fp-content{flex:1}
+.fp-axiom{font-size:0.92rem;font-weight:600;color:#f0ece0;margin-bottom:4px}
+.fp-problem{font-size:0.8rem;color:var(--text2);margin-bottom:8px;line-height:1.5}
+.fp-resolution{font-size:0.8rem;color:var(--ai);background:rgba(245,158,11,0.06);border-left:2px solid var(--ai);padding:0.5rem 0.75rem;border-radius:0 4px 4px 0;line-height:1.5}
+.fp-resolution strong{color:var(--oracle)}
+
+/* COMPONENTS TABLE */
+.comp-table{width:100%;border-collapse:collapse;font-size:0.8rem}
+.comp-table th{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);text-align:left;padding:0.5rem 1rem;border-bottom:1px solid var(--border);background:var(--bg0)}
+.comp-table td{padding:0.7rem 1rem;border-bottom:1px solid var(--border);vertical-align:top;color:var(--text2)}
+.comp-table tr:hover td{background:var(--surface)}
+.comp-table td:first-child{font-family:var(--mono);font-size:11px;color:#f0ece0;white-space:nowrap}
+.layer-badge{display:inline-block;font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;padding:2px 7px;border-radius:2px;border:1px solid}
+
+/* ANIMATED FLOWS */
+@keyframes flow-down{to{stroke-dashoffset:-40}}
+@keyframes flow-pulse{0%,100%{opacity:0.4}50%{opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.4}}
+.flow-line{stroke-dasharray:6 8;animation:flow-down 1.8s linear infinite}
+.flow-line-slow{stroke-dasharray:6 8;animation:flow-down 2.8s linear infinite}
+.flow-line-fast{stroke-dasharray:4 6;animation:flow-down 1.2s linear infinite}
+.ai-pulse{animation:flow-pulse 3s ease-in-out infinite}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-top">
+    <div class="header-badge">Architecture · v1.0 · First Principles</div>
+    <div class="header-badge" style="color:var(--zk);background:var(--zk-dim);border-color:rgba(139,92,246,0.3)">ZK-Verifiable AI Inference</div>
+  </div>
+  <h1>Self-Executing Contract<br>Lifecycle Manager</h1>
+  <div class="subtitle">Oracle-driven smart contracts with an AI interpretation layer resolving ambiguous real-world conditions — a ZK-verifiable pipeline from oracle event to on-chain execution.</div>
+  <div class="meta-row">
+    <div class="meta-item"><span class="meta-label">Stack</span><span class="meta-val">Solidity · Foundry · Noir · Barretenberg</span></div>
+    <div class="meta-item"><span class="meta-label">Standards</span><span class="meta-val">ERC-1400 · ERC-3643 · EIP-712</span></div>
+    <div class="meta-item"><span class="meta-label">Approach</span><span class="meta-val">First Principles → Architecture</span></div>
+    <div class="meta-item"><span class="meta-label">AI Model</span><span class="meta-val">Claude Sonnet · Structured JSON output</span></div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('arch')">Architecture</button>
+  <button class="tab" onclick="showTab('ai')">AI Engine</button>
+  <button class="tab" onclick="showTab('lifecycle')">Lifecycle</button>
+  <button class="tab" onclick="showTab('fp')">First Principles</button>
+  <button class="tab" onclick="showTab('comps')">Components</button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 1: ARCHITECTURE -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="tab-arch" class="content active">
+  <div class="section-label">System Architecture · Layer Decomposition</div>
+  <div class="section-title">Six-Layer Architecture Stack</div>
+  <div class="section-desc">Derived from first principles: each layer solves exactly one class of problem. Data flows downward from raw real-world events to on-chain settlement. The AI Interpretation Engine (Layer 2) is the critical innovation — it bridges the gap between oracle data availability and condition evaluation for ambiguous, multi-factor real-world states.</div>
+
+  <div class="arch-container">
+    <div class="arch-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--oracle)"></div>Oracle / Data</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--ai)"></div>AI Interpretation</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--zk)"></div>ZK Cryptography</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--contract)"></div>Contract Engine</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--exec)"></div>Execution</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--settle)"></div>Settlement</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.3)"></div>→ Data flow (animated)</div>
+    </div>
+
+    <!-- THE MAIN ARCHITECTURE SVG -->
+    <svg width="100%" viewBox="0 0 1100 700" xmlns="http://www.w3.org/2000/svg" style="display:block;min-width:900px">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <!-- ─── LAYER 0: REAL WORLD DATA SOURCES ─── -->
+      <rect x="20" y="14" width="1060" height="82" rx="6" fill="rgba(0,201,167,0.04)" stroke="rgba(0,201,167,0.18)" stroke-width="0.8"/>
+      <text x="30" y="30" font-family="'SF Mono','Courier New',monospace" font-size="9" fill="rgba(0,201,167,0.6)" letter-spacing="1">LAYER 0  ·  REAL-WORLD DATA SOURCES</text>
+      <!-- L0 boxes: 5 components, w=184, gap=18, start=30 -->
+      <g>
+        <rect x="30" y="36" width="184" height="52" rx="4" fill="rgba(0,201,167,0.06)" stroke="rgba(0,201,167,0.2)" stroke-width="0.5"/>
+        <text x="122" y="57" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#00c9a7" font-weight="500">Financial Markets</text>
+        <text x="122" y="71" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.55)">Price · Vol · Indices · FX</text>
+      </g>
+      <g>
+        <rect x="232" y="36" width="184" height="52" rx="4" fill="rgba(0,201,167,0.06)" stroke="rgba(0,201,167,0.2)" stroke-width="0.5"/>
+        <text x="324" y="57" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#00c9a7" font-weight="500">Legal &amp; Regulatory</text>
+        <text x="324" y="71" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.55)">Court · FCA · MLR · FSMA</text>
+      </g>
+      <g>
+        <rect x="434" y="36" width="184" height="52" rx="4" fill="rgba(0,201,167,0.06)" stroke="rgba(0,201,167,0.2)" stroke-width="0.5"/>
+        <text x="526" y="57" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#00c9a7" font-weight="500">IoT &amp; Physical</text>
+        <text x="526" y="71" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.55)">Sensors · Weather · Logistics</text>
+      </g>
+      <g>
+        <rect x="636" y="36" width="184" height="52" rx="4" fill="rgba(0,201,167,0.06)" stroke="rgba(0,201,167,0.2)" stroke-width="0.5"/>
+        <text x="728" y="57" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#00c9a7" font-weight="500">Identity Layer</text>
+        <text x="728" y="71" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.55)">KYC · AML · Credit · ZK-ID</text>
+      </g>
+      <g>
+        <rect x="838" y="36" width="192" height="52" rx="4" fill="rgba(0,201,167,0.06)" stroke="rgba(0,201,167,0.2)" stroke-width="0.5"/>
+        <text x="934" y="57" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#00c9a7" font-weight="500">Protocol Events</text>
+        <text x="934" y="71" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.55)">On-chain · Token · DAO</text>
+      </g>
+
+      <!-- L0 → L1 flows -->
+      <line x1="122" y1="96" x2="122" y2="126" stroke="rgba(0,201,167,0.3)" stroke-width="1" class="flow-line" marker-end="url(#arr)"/>
+      <line x1="324" y1="96" x2="340" y2="126" stroke="rgba(0,201,167,0.25)" stroke-width="1" class="flow-line-slow" marker-end="url(#arr)"/>
+      <line x1="526" y1="96" x2="530" y2="126" stroke="rgba(0,201,167,0.3)" stroke-width="1" class="flow-line" marker-end="url(#arr)"/>
+      <line x1="728" y1="96" x2="720" y2="126" stroke="rgba(0,201,167,0.25)" stroke-width="1" class="flow-line-slow" marker-end="url(#arr)"/>
+      <line x1="934" y1="96" x2="920" y2="126" stroke="rgba(0,201,167,0.3)" stroke-width="1" class="flow-line" marker-end="url(#arr)"/>
+
+      <!-- ─── LAYER 1: ORACLE AGGREGATION ─── -->
+      <rect x="20" y="112" width="1060" height="86" rx="6" fill="rgba(0,201,167,0.07)" stroke="rgba(0,201,167,0.25)" stroke-width="0.8"/>
+      <text x="30" y="127" font-family="'SF Mono','Courier New',monospace" font-size="9" fill="rgba(0,201,167,0.7)" letter-spacing="1">LAYER 1  ·  ORACLE AGGREGATION &amp; ATTESTATION</text>
+      <g>
+        <rect x="40" y="134" width="300" height="56" rx="4" fill="rgba(0,201,167,0.08)" stroke="rgba(0,201,167,0.25)" stroke-width="0.5"/>
+        <text x="190" y="157" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11.5" fill="#00c9a7" font-weight="500">Chainlink DON</text>
+        <text x="190" y="172" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.6)">Decentralized oracle network · 31-node quorum · CCIP</text>
+      </g>
+      <g>
+        <rect x="360" y="134" width="300" height="56" rx="4" fill="rgba(0,201,167,0.08)" stroke="rgba(0,201,167,0.25)" stroke-width="0.5"/>
+        <text x="510" y="157" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11.5" fill="#00c9a7" font-weight="500">Custom Oracle Adapters</text>
+        <text x="510" y="172" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.6)">External API · Legal feeds · IoT streams · Webhooks</text>
+      </g>
+      <g>
+        <rect x="680" y="134" width="380" height="56" rx="4" fill="rgba(0,201,167,0.08)" stroke="rgba(0,201,167,0.25)" stroke-width="0.5"/>
+        <text x="870" y="157" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11.5" fill="#00c9a7" font-weight="500">Normalization &amp; Attestation Engine</text>
+        <text x="870" y="172" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="10" fill="rgba(0,201,167,0.6)">Schema normalization · ECDSA attestation · Deduplication · IPFS anchoring</text>
+      </g>
+
+      <!-- L1 → L2 flows -->
+      <line x1="200" y1="198" x2="200" y2="228" stroke="rgba(0,201,167,0.4)" stroke-width="1.2" class="flow-line-fast" marker-end="url(#arr)"/>
+      <line x1="530" y1="198" x2="530" y2="228" stroke="rgba(0,201,167,0.35)" stroke-width="1.2" class="flow-line" marker-end="url(#arr)"/>
+      <line x1="870" y1="198" x2="840" y2="228" stroke="rgba(0,201,167,0.3)" stroke-width="1.2" class="flow-line-slow" marker-end="url(#arr)"/>
+
+      <!-- ─── LAYER 2: AI INTERPRETATION ENGINE (KEY LAYER) ─── -->
+      <rect x="20" y="214" width="1060" height="108" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.35)" stroke-width="1.2" class="ai-pulse"/>
+      <text x="30" y="230" font-family="'SF Mono','Courier New',monospace" font-size="9" fill="rgba(245,158,11,0.85)" letter-spacing="1">LAYER 2  ·  AI INTERPRETATION ENGINE  ·  THE INNOVATION LAYER</text>
+      <g>
+        <rect x="30" y="238" width="232" height="76" rx="4" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+        <text x="146" y="263" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#f59e0b" font-weight="500">Condition Parser</text>
+        <text x="146" y="278" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.65)">NL → Structured Condition</text>
+        <text x="146" y="291" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.55)">AmbiguityType classifier · Param extraction</text>
+        <text x="146" y="304" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.55)">Condition Registry versioning</text>
+      </g>
+      <g>
+        <rect x="280" y="238" width="260" height="76" rx="4" fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.4)" stroke-width="1"/>
+        <text x="410" y="263" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#f59e0b" font-weight="600">LLM Evaluator</text>
+        <text x="410" y="278" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.7)">Claude Sonnet · Structured JSON output</text>
+        <text x="410" y="291" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.55)">{met, confidence, reasoning, evidence[]}</text>
+        <text x="410" y="304" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.55)">Multi-model consensus · Precedent registry</text>
+      </g>
+      <g>
+        <rect x="560" y="238" width="220" height="76" rx="4" fill="rgba(139,92,246,0.09)" stroke="rgba(139,92,246,0.3)" stroke-width="0.8"/>
+        <text x="670" y="263" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#8b5cf6" font-weight="500">ZK Proof Generator</text>
+        <text x="670" y="278" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(139,92,246,0.7)">EZKL circuit · Barretenberg prover</text>
+        <text x="670" y="291" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(139,92,246,0.55)">UltraPlonk proof · On-chain verifier</text>
+        <text x="670" y="304" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(139,92,246,0.55)">Proves AI(input) = output deterministically</text>
+      </g>
+      <g>
+        <rect x="800" y="238" width="272" height="76" rx="4" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+        <text x="936" y="263" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#f59e0b" font-weight="500">Confidence Router</text>
+        <text x="936" y="278" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.65)">≥0.95 → Direct execution</text>
+        <text x="936" y="291" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.55)">0.75-0.95 → Multi-model consensus</text>
+        <text x="936" y="304" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(245,158,11,0.55)">&lt;0.75 → Human arbitration panel</text>
+      </g>
+
+      <!-- Internal L2 arrows -->
+      <line x1="262" y1="276" x2="278" y2="276" stroke="rgba(245,158,11,0.4)" stroke-width="0.8" marker-end="url(#arr)"/>
+      <line x1="540" y1="276" x2="558" y2="276" stroke="rgba(245,158,11,0.4)" stroke-width="0.8" marker-end="url(#arr)"/>
+      <line x1="780" y1="276" x2="798" y2="276" stroke="rgba(245,158,11,0.4)" stroke-width="0.8" marker-end="url(#arr)"/>
+
+      <!-- L2 → L3 flows -->
+      <line x1="220" y1="322" x2="220" y2="352" stroke="rgba(59,158,255,0.4)" stroke-width="1.2" class="flow-line" marker-end="url(#arr)"/>
+      <line x1="450" y1="322" x2="450" y2="352" stroke="rgba(59,158,255,0.35)" stroke-width="1.2" class="flow-line-fast" marker-end="url(#arr)"/>
+      <line x1="670" y1="322" x2="670" y2="352" stroke="rgba(139,92,246,0.4)" stroke-width="1.2" class="flow-line-slow" marker-end="url(#arr)"/>
+      <line x1="900" y1="322" x2="860" y2="352" stroke="rgba(59,158,255,0.3)" stroke-width="1.2" class="flow-line" marker-end="url(#arr)"/>
+
+      <!-- ─── LAYER 3: CONTRACT ENGINE ─── -->
+      <rect x="20" y="338" width="1060" height="90" rx="6" fill="rgba(59,158,255,0.05)" stroke="rgba(59,158,255,0.22)" stroke-width="0.8"/>
+      <text x="30" y="354" font-family="'SF Mono','Courier New',monospace" font-size="9" fill="rgba(59,158,255,0.65)" letter-spacing="1">LAYER 3  ·  CONTRACT ENGINE  ·  LIFECYCLE STATE MACHINE</text>
+      <g>
+        <rect x="30" y="362" width="240" height="58" rx="4" fill="rgba(59,158,255,0.07)" stroke="rgba(59,158,255,0.22)" stroke-width="0.5"/>
+        <text x="150" y="385" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#3b9eff" font-weight="500">Lifecycle FSM</text>
+        <text x="150" y="399" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(59,158,255,0.6)">12 states · 18 transitions · Event sourcing</text>
+        <text x="150" y="412" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(59,158,255,0.5)">Solidity enum · OpenZeppelin StateMachine</text>
+      </g>
+      <g>
+        <rect x="288" y="362" width="230" height="58" rx="4" fill="rgba(59,158,255,0.07)" stroke="rgba(59,158,255,0.22)" stroke-width="0.5"/>
+        <text x="403" y="385" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#3b9eff" font-weight="500">Condition Registry</text>
+        <text x="403" y="399" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(59,158,255,0.6)">NL + structured · Version control</text>
+        <text x="403" y="412" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(59,158,255,0.5)">IPFS content addressing · Precedent index</text>
+      </g>
+      <g>
+        <rect x="536" y="362" width="240" height="58" rx="4" fill="rgba(139,92,246,0.07)" stroke="rgba(139,92,246,0.22)" stroke-width="0.5"/>
+        <text x="656" y="385" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#8b5cf6" font-weight="500">Compliance Hooks</text>
+        <text x="656" y="399" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(139,92,246,0.6)">ERC-1400 · ERC-3643 · KYC/AML</text>
+        <text x="656" y="412" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(139,92,246,0.5)">FCA MLR 2017 · FSMA · COBS hooks</text>
+      </g>
+      <g>
+        <rect x="794" y="362" width="270" height="58" rx="4" fill="rgba(59,158,255,0.07)" stroke="rgba(59,158,255,0.22)" stroke-width="0.5"/>
+        <text x="929" y="385" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#3b9eff" font-weight="500">DAO Governance Module</text>
+        <text x="929" y="399" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(59,158,255,0.6)">Proposal · Quorum · Multi-sig override</text>
+        <text x="929" y="412" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(59,158,255,0.5)">Emergency pause · Timelock · Veto</text>
+      </g>
+
+      <!-- L3 → L4 flows -->
+      <line x1="160" y1="428" x2="160" y2="456" stroke="rgba(16,185,129,0.4)" stroke-width="1.2" class="flow-line" marker-end="url(#arr)"/>
+      <line x1="430" y1="428" x2="430" y2="456" stroke="rgba(16,185,129,0.35)" stroke-width="1.2" class="flow-line-fast" marker-end="url(#arr)"/>
+      <line x1="680" y1="428" x2="680" y2="456" stroke="rgba(16,185,129,0.3)" stroke-width="1.2" class="flow-line-slow" marker-end="url(#arr)"/>
+
+      <!-- ─── LAYER 4: EXECUTION ─── -->
+      <rect x="20" y="442" width="1060" height="80" rx="6" fill="rgba(16,185,129,0.05)" stroke="rgba(16,185,129,0.2)" stroke-width="0.8"/>
+      <text x="30" y="458" font-family="'SF Mono','Courier New',monospace" font-size="9" fill="rgba(16,185,129,0.65)" letter-spacing="1">LAYER 4  ·  EXECUTION ENGINE</text>
+      <g>
+        <rect x="40" y="466" width="300" height="48" rx="4" fill="rgba(16,185,129,0.07)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+        <text x="190" y="487" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#10b981" font-weight="500">Transaction Builder</text>
+        <text x="190" y="501" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(16,185,129,0.6)">EIP-712 · Calldata encoding · Gas estimation</text>
+      </g>
+      <g>
+        <rect x="360" y="466" width="300" height="48" rx="4" fill="rgba(16,185,129,0.07)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+        <text x="510" y="487" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#10b981" font-weight="500">Multi-sig Execution Gateway</text>
+        <text x="510" y="501" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(16,185,129,0.6)">M-of-N threshold · Safe{Core} · 24hr dispute window</text>
+      </g>
+      <g>
+        <rect x="680" y="466" width="380" height="48" rx="4" fill="rgba(16,185,129,0.07)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+        <text x="870" y="487" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#10b981" font-weight="500">Settlement Confirmer &amp; Rollback</text>
+        <text x="870" y="501" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(16,185,129,0.6)">Confirmation depth · Revert handler · Idempotency guard</text>
+      </g>
+
+      <!-- L4 → L5 flows -->
+      <line x1="200" y1="522" x2="200" y2="552" stroke="rgba(192,132,252,0.4)" stroke-width="1.2" class="flow-line" marker-end="url(#arr)"/>
+      <line x1="530" y1="522" x2="530" y2="552" stroke="rgba(192,132,252,0.35)" stroke-width="1.2" class="flow-line-slow" marker-end="url(#arr)"/>
+      <line x1="870" y1="522" x2="870" y2="552" stroke="rgba(192,132,252,0.3)" stroke-width="1.2" class="flow-line-fast" marker-end="url(#arr)"/>
+
+      <!-- ─── LAYER 5: SETTLEMENT & AUDIT ─── -->
+      <rect x="20" y="538" width="1060" height="80" rx="6" fill="rgba(192,132,252,0.05)" stroke="rgba(192,132,252,0.2)" stroke-width="0.8"/>
+      <text x="30" y="554" font-family="'SF Mono','Courier New',monospace" font-size="9" fill="rgba(192,132,252,0.65)" letter-spacing="1">LAYER 5  ·  SETTLEMENT, AUDIT &amp; DISPUTE RESOLUTION</text>
+      <g>
+        <rect x="40" y="562" width="222" height="48" rx="4" fill="rgba(192,132,252,0.07)" stroke="rgba(192,132,252,0.2)" stroke-width="0.5"/>
+        <text x="151" y="583" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#c084fc" font-weight="500">Immutable Event Log</text>
+        <text x="151" y="597" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(192,132,252,0.6)">EVM events · The Graph · IPFS</text>
+      </g>
+      <g>
+        <rect x="280" y="562" width="222" height="48" rx="4" fill="rgba(139,92,246,0.07)" stroke="rgba(139,92,246,0.2)" stroke-width="0.5"/>
+        <text x="391" y="583" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#8b5cf6" font-weight="500">ZK Proof Anchoring</text>
+        <text x="391" y="597" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(139,92,246,0.6)">Barretenberg · Calldata · Permanent proof</text>
+      </g>
+      <g>
+        <rect x="520" y="562" width="222" height="48" rx="4" fill="rgba(192,132,252,0.07)" stroke="rgba(192,132,252,0.2)" stroke-width="0.5"/>
+        <text x="631" y="583" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#c084fc" font-weight="500">Regulatory Reports</text>
+        <text x="631" y="597" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(192,132,252,0.6)">FCA · MLR 2017 · FSMA · COBS output</text>
+      </g>
+      <g>
+        <rect x="760" y="562" width="300" height="48" rx="4" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.18)" stroke-width="0.5"/>
+        <text x="910" y="583" text-anchor="middle" font-family="'SF Mono','Courier New',monospace" font-size="11" fill="#ef4444" font-weight="500">Dispute Resolution Archive</text>
+        <text x="910" y="597" text-anchor="middle" font-family="var(--sans),-apple-system,sans-serif" font-size="9.5" fill="rgba(239,68,68,0.6)">Arbitration panel · Human oversight · Appeals</text>
+      </g>
+
+      <!-- Vertical layer labels on left -->
+      <text x="10" y="62" text-anchor="middle" transform="rotate(-90,10,62)" font-family="'SF Mono','Courier New',monospace" font-size="8" fill="rgba(0,201,167,0.4)" letter-spacing="0.5">L0</text>
+      <text x="10" y="160" text-anchor="middle" transform="rotate(-90,10,160)" font-family="'SF Mono','Courier New',monospace" font-size="8" fill="rgba(0,201,167,0.4)" letter-spacing="0.5">L1</text>
+      <text x="10" y="268" text-anchor="middle" transform="rotate(-90,10,268)" font-family="'SF Mono','Courier New',monospace" font-size="8" fill="rgba(245,158,11,0.6)" letter-spacing="0.5">L2</text>
+      <text x="10" y="385" text-anchor="middle" transform="rotate(-90,10,385)" font-family="'SF Mono','Courier New',monospace" font-size="8" fill="rgba(59,158,255,0.4)" letter-spacing="0.5">L3</text>
+      <text x="10" y="482" text-anchor="middle" transform="rotate(-90,10,482)" font-family="'SF Mono','Courier New',monospace" font-size="8" fill="rgba(16,185,129,0.4)" letter-spacing="0.5">L4</text>
+      <text x="10" y="578" text-anchor="middle" transform="rotate(-90,10,578)" font-family="'SF Mono','Courier New',monospace" font-size="8" fill="rgba(192,132,252,0.4)" letter-spacing="0.5">L5</text>
+    </svg>
+  </div>
+
+  <!-- KEY INSIGHT CARDS -->
+  <div class="section-label">Design Decisions · First Principles Derived</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+    <div style="padding:1rem;background:var(--surface);border:1px solid rgba(245,158,11,0.2);border-radius:6px">
+      <div style="font-family:var(--mono);font-size:10px;color:var(--ai);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">The Core Problem</div>
+      <div style="font-size:0.8rem;color:var(--text2);line-height:1.6">Oracles solve <em style="color:var(--text)">data availability</em>, not <em style="color:var(--text)">condition interpretation</em>. "ETH price = $2847" is trivial. "Did market experience significant distress?" requires judgment. The AI layer is the interpretation bridge.</div>
+    </div>
+    <div style="padding:1rem;background:var(--surface);border:1px solid rgba(139,92,246,0.2);border-radius:6px">
+      <div style="font-family:var(--mono);font-size:10px;color:var(--zk);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">The Trust Problem</div>
+      <div style="font-size:0.8rem;color:var(--text2);line-height:1.6">AI inference is a black box — non-verifiable on-chain. ZK-ML (EZKL + Barretenberg) proves <code style="color:var(--zk);font-size:11px">AI(input) = output</code> was computed deterministically with specific model weights. This makes AI-driven contract execution trustless.</div>
+    </div>
+    <div style="padding:1rem;background:var(--surface);border:1px solid rgba(59,158,255,0.2);border-radius:6px">
+      <div style="font-family:var(--mono);font-size:10px;color:var(--contract);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">The Ambiguity Taxonomy</div>
+      <div style="font-size:0.8rem;color:var(--text2);line-height:1.6">Conditions fall into 4 ambiguity types: <code style="color:var(--contract);font-size:11px">CONTINUOUS_THRESHOLD</code> (price bands), <code style="color:var(--contract);font-size:11px">QUALITATIVE</code> (force majeure), <code style="color:var(--contract);font-size:11px">MULTI_FACTOR</code> (composite indices), <code style="color:var(--contract);font-size:11px">TEMPORAL_SEQUENCE</code> (event ordering). Each requires a different AI evaluation strategy.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 2: AI ENGINE -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="tab-ai" class="content">
+  <div class="section-label">Layer 2 · AI Interpretation Engine</div>
+  <div class="section-title">AI Interpretation Pipeline</div>
+  <div class="section-desc">The pipeline converts ambiguous real-world oracle data into deterministic, ZK-verifiable boolean condition evaluations. Every stage is auditable; every inference is provable. This is what enables contracts to self-execute on qualitative conditions like "force majeure" or "market stress" without human intermediaries.</div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start">
+  <div>
+    <div class="section-label" style="margin-bottom:1rem">Evaluation Pipeline · 6 Stages</div>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:var(--oracle);color:#000">01</div>
+        <div class="pipe-body">
+          <div class="pipe-name">Oracle Data Ingestion</div>
+          <div class="pipe-desc">Raw oracle events arrive as normalized <code style="color:var(--oracle);font-size:11px">OracleDataPoint[]</code> structs. Multi-source deduplication and outlier rejection (3σ filter). Timestamped, ECDSA-attested.</div>
+          <div class="pipe-code"><span class="k">type</span> OracleDataPoint = {<br>  source: <span class="v">string</span>,  value: <span class="v">bigint</span>,<br>  timestamp: <span class="v">number</span>,  attestation: <span class="v">Hex</span>,<br>  confidence: <span class="v">number</span>  <span class="c">// 0–1</span><br>}</div>
+        </div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:var(--oracle);color:#000">02</div>
+        <div class="pipe-body">
+          <div class="pipe-name">Condition Parsing</div>
+          <div class="pipe-desc">Natural-language condition text → <code style="color:var(--oracle);font-size:11px">StructuredCondition</code>. Classifies ambiguity type, extracts threshold parameters, links to historical precedents in the Condition Registry.</div>
+          <div class="pipe-code"><span class="k">type</span> AmbiguityType =<br>  <span class="v">"CONTINUOUS_THRESHOLD"</span>  <span class="c">// price bands</span><br>  | <span class="v">"QUALITATIVE"</span>        <span class="c">// force majeure</span><br>  | <span class="v">"MULTI_FACTOR"</span>       <span class="c">// composite</span><br>  | <span class="v">"TEMPORAL_SEQUENCE"</span>  <span class="c">// ordering</span></div>
+        </div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:var(--ai);color:#000">03</div>
+        <div class="pipe-body">
+          <div class="pipe-name">Context Assembly</div>
+          <div class="pipe-desc">Builds the full evaluation context: 30-day oracle history, similar precedents from the registry, contract metadata (jurisdiction, risk tolerance, party profiles). Deterministically reproducible for ZK verification.</div>
+        </div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:var(--ai);color:#000">04</div>
+        <div class="pipe-body">
+          <div class="pipe-name">LLM Evaluation</div>
+          <div class="pipe-desc">Claude Sonnet evaluates the condition against assembled context. System prompt enforces the role of impartial evaluator. Strict JSON output schema; any deviation triggers a retry with schema validation.</div>
+          <div class="pipe-code"><span class="c">// Required structured output</span><br>{<br>  <span class="k">met</span>: <span class="v">boolean</span>,<br>  <span class="k">confidence</span>: <span class="v">number</span>,     <span class="c">// 0.0–1.0</span><br>  <span class="k">reasoning</span>: <span class="v">string</span>,     <span class="c">// max 200 chars</span><br>  <span class="k">evidence</span>: <span class="v">OracleRef[]</span>, <span class="c">// data points used</span><br>  <span class="k">ambiguity_factors</span>: <span class="v">string[]</span><br>}</div>
+        </div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:var(--zk);color:#fff">05</div>
+        <div class="pipe-body">
+          <div class="pipe-name">ZK Proof Generation</div>
+          <div class="pipe-desc">EZKL generates a circuit from the model weights and input hash. Barretenberg generates a UltraPlonk proof that <code style="color:var(--zk);font-size:11px">AI(input_hash) = output_commitment</code>. Proof stored as calldata on-chain.</div>
+          <div class="pipe-code"><span class="c">// Proof structure</span><br>struct ZKProof {<br>  <span class="k">inputHash</span>: <span class="v">bytes32</span>,<br>  <span class="k">outputCommitment</span>: <span class="v">bytes32</span>,<br>  <span class="k">proof</span>: <span class="v">bytes</span>,    <span class="c">// UltraPlonk</span><br>  <span class="k">publicInputs</span>: <span class="v">uint256[]</span><br>}</div>
+        </div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:var(--exec);color:#000">06</div>
+        <div class="pipe-body">
+          <div class="pipe-name">State Machine Transition</div>
+          <div class="pipe-desc">On-chain verifier checks the ZK proof. If valid + confidence routing passes, the Lifecycle FSM transitions. Emits <code style="color:var(--exec);font-size:11px">ConditionEvaluated</code> event for The Graph indexing.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label" style="margin-bottom:1rem">Confidence Routing Logic</div>
+    <div class="route-grid" style="grid-template-columns:1fr">
+      <div class="route-card high">
+        <div class="route-threshold" style="color:#10b981">≥ 0.95</div>
+        <div class="route-label">High Confidence</div>
+        <div class="route-action">Single-model result accepted. Direct path to execution queue. 24hr dispute window opens. No multi-model consensus required.</div>
+      </div>
+      <div class="route-card med">
+        <div class="route-threshold" style="color:#f59e0b">0.75 – 0.94</div>
+        <div class="route-label">Medium Confidence</div>
+        <div class="route-action">Multi-model consensus triggered: 3 independent LLM evaluations (Claude Sonnet, GPT-4o, Gemini 1.5 Pro). Majority vote (2/3) determines outcome. All 3 proofs anchored on-chain.</div>
+      </div>
+      <div class="route-card low">
+        <div class="route-threshold" style="color:#3b9eff">0.50 – 0.74</div>
+        <div class="route-label">Low-Medium Confidence</div>
+        <div class="route-action">Extended oracle window (7 days additional data). Re-evaluation with enriched context. If still &lt;0.75 after re-eval, escalate to human arbitration panel.</div>
+      </div>
+      <div class="route-card dispute">
+        <div class="route-threshold" style="color:#ef4444">&lt; 0.50</div>
+        <div class="route-label">Low Confidence / Ambiguous</div>
+        <div class="route-action">Human arbitration panel (DAO-elected 3-member panel, m-of-n signature). Panel decision is final and recorded with full ZK-audit trail. Contract enters ARBITRATION state.</div>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin:1.5rem 0 0.8rem">System Prompt Architecture</div>
+    <div style="background:var(--bg0);border:1px solid var(--border);border-radius:6px;padding:1rem;font-family:var(--mono);font-size:11px;color:var(--text2);line-height:1.75">
+      <span style="color:var(--text3)">// SYSTEM ROLE</span><br>
+      <span style="color:var(--ai)">You are an impartial contract condition evaluator.</span><br>
+      <span style="color:var(--text3)">// You evaluate whether contract conditions are met</span><br>
+      <span style="color:var(--text3)">// based solely on oracle data provided.</span><br>
+      <span style="color:var(--text3)">// You have NO financial interest in the outcome.</span><br>
+      <span style="color:var(--text3)">// Your evaluation is subject to ZK proof verification.</span><br>
+      <br>
+      <span style="color:var(--text3)">// USER PROMPT TEMPLATE</span><br>
+      <span style="color:var(--oracle)">Contract Condition:</span> <span style="color:var(--text)">{condition_text}</span><br>
+      <span style="color:var(--oracle)">Ambiguity Type:</span> <span style="color:var(--text)">{ambiguity_type}</span><br>
+      <span style="color:var(--oracle)">Oracle Data (30d):</span> <span style="color:var(--text)">{json_data}</span><br>
+      <span style="color:var(--oracle)">Historical Precedents:</span> <span style="color:var(--text)">{precedents[]}</span><br>
+      <span style="color:var(--oracle)">Jurisdiction:</span> <span style="color:var(--text)">{jurisdiction}</span><br>
+      <br>
+      <span style="color:var(--text3)">// Respond ONLY with valid JSON matching schema.</span><br>
+      <span style="color:var(--text3)">// No preamble, no markdown, no explanation outside JSON.</span>
+    </div>
+
+    <div class="section-label" style="margin:1.5rem 0 0.8rem">Anti-Pattern: Why Not Simple Oracles?</div>
+    <div style="background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.15);border-radius:6px;padding:1rem;font-size:0.8rem;color:var(--text2);line-height:1.6">
+      <div style="color:#ef4444;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Conditions That Break Simple Oracles</div>
+      <div style="display:grid;gap:6px">
+        <div>❌ <em>"If market experiences significant distress over the quarter"</em> — no threshold exists</div>
+        <div>❌ <em>"Upon occurrence of force majeure event"</em> — purely qualitative, context-dependent</div>
+        <div>❌ <em>"When counterparty demonstrates inability to perform"</em> — requires judgment</div>
+        <div>❌ <em>"If regulatory environment becomes materially adverse"</em> — multi-factor, ambiguous</div>
+        <div style="color:var(--exec);margin-top:8px">✓ All of the above are resolvable by the AI Interpretation Engine with verifiable confidence scoring.</div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 3: LIFECYCLE -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="tab-lifecycle" class="content">
+  <div class="section-label">Layer 3 · Lifecycle State Machine</div>
+  <div class="section-title">Contract Lifecycle: 12 States, 18 Transitions</div>
+  <div class="section-desc">The contract lifecycle is modeled as a deterministic Finite State Machine (FSM). Each state transition requires validated oracle data, an AI evaluation result, and a ZK proof. The FSM is implemented in Solidity as an enum with modifier-gated transition functions. Click a state to see its full specification.</div>
+
+  <div class="states-grid" id="states-grid">
+    <div class="state-card" onclick="selectState('DRAFT')" data-state="DRAFT">
+      <span class="state-tag" style="background:rgba(138,135,129,0.15);color:var(--text2)">INITIAL</span>
+      <div class="state-name">DRAFT</div>
+      <div class="state-desc">Contract being authored. No parties bound. Editable.</div>
+    </div>
+    <div class="state-card" onclick="selectState('PENDING')" data-state="PENDING">
+      <span class="state-tag" style="background:rgba(0,201,167,0.1);color:var(--oracle)">SETUP</span>
+      <div class="state-name">PENDING_SIGNATURES</div>
+      <div class="state-desc">Awaiting all party EIP-712 signatures.</div>
+    </div>
+    <div class="state-card" onclick="selectState('ACTIVE')" data-state="ACTIVE">
+      <span class="state-tag" style="background:rgba(59,158,255,0.1);color:var(--contract)">LIVE</span>
+      <div class="state-name">ACTIVE</div>
+      <div class="state-desc">Fully executed. Oracle monitoring initialised.</div>
+    </div>
+    <div class="state-card" onclick="selectState('MONITORING')" data-state="MONITORING">
+      <span class="state-tag" style="background:rgba(245,158,11,0.1);color:var(--ai)">AI ACTIVE</span>
+      <div class="state-name">MONITORING</div>
+      <div class="state-desc">Oracle data flowing. AI evaluating conditions periodically.</div>
+    </div>
+    <div class="state-card" onclick="selectState('TRIGGERED')" data-state="TRIGGERED">
+      <span class="state-tag" style="background:rgba(245,158,11,0.15);color:var(--ai)">PENDING EXEC</span>
+      <div class="state-name">TRIGGERED</div>
+      <div class="state-desc">Condition met. Execution queued. 24hr dispute window open.</div>
+    </div>
+    <div class="state-card" onclick="selectState('DISPUTING')" data-state="DISPUTING">
+      <span class="state-tag" style="background:rgba(239,68,68,0.12);color:#ef4444">DISPUTED</span>
+      <div class="state-name">DISPUTING</div>
+      <div class="state-desc">Challenge raised. Arbitration panel convened.</div>
+    </div>
+    <div class="state-card" onclick="selectState('ARBITRATION')" data-state="ARBITRATION">
+      <span class="state-tag" style="background:rgba(239,68,68,0.1);color:#ef4444">ARBITRATION</span>
+      <div class="state-name">ARBITRATION</div>
+      <div class="state-desc">Human panel reviewing AI decision and ZK proof.</div>
+    </div>
+    <div class="state-card" onclick="selectState('EXECUTING')" data-state="EXECUTING">
+      <span class="state-tag" style="background:rgba(16,185,129,0.12);color:var(--exec)">EXECUTING</span>
+      <div class="state-name">EXECUTING</div>
+      <div class="state-desc">On-chain transactions being processed.</div>
+    </div>
+    <div class="state-card" onclick="selectState('SETTLEMENT_PENDING')" data-state="SETTLEMENT_PENDING">
+      <span class="state-tag" style="background:rgba(16,185,129,0.1);color:var(--exec)">CONFIRMING</span>
+      <div class="state-name">SETTLEMENT_PENDING</div>
+      <div class="state-desc">Awaiting block confirmations (12 blocks).</div>
+    </div>
+    <div class="state-card" onclick="selectState('SETTLED')" data-state="SETTLED">
+      <span class="state-tag" style="background:rgba(16,185,129,0.15);color:var(--exec)">TERMINAL</span>
+      <div class="state-name">SETTLED</div>
+      <div class="state-desc">All obligations fulfilled. Contract closed and archived.</div>
+    </div>
+    <div class="state-card" onclick="selectState('EXPIRED')" data-state="EXPIRED">
+      <span class="state-tag" style="background:rgba(138,135,129,0.12);color:var(--text2)">TERMINAL</span>
+      <div class="state-name">EXPIRED</div>
+      <div class="state-desc">Time limit exceeded. Condition never triggered.</div>
+    </div>
+    <div class="state-card" onclick="selectState('PAUSED')" data-state="PAUSED">
+      <span class="state-tag" style="background:rgba(139,92,246,0.1);color:var(--zk)">GOVERNANCE</span>
+      <div class="state-name">PAUSED</div>
+      <div class="state-desc">DAO-voted suspension. Resumable by quorum.</div>
+    </div>
+  </div>
+
+  <div class="state-detail" id="state-detail">
+    <div style="color:var(--text3);font-size:0.8rem">← Select a state above to see its full specification</div>
+  </div>
+
+  <!-- Transition table -->
+  <div class="section-label">Key State Transitions</div>
+  <table style="width:100%;border-collapse:collapse;font-size:0.8rem;margin-top:0.5rem">
+    <thead>
+      <tr>
+        <th style="text-align:left;padding:0.5rem 1rem;border-bottom:1px solid var(--border);color:var(--text3);font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;background:var(--bg0)">From</th>
+        <th style="text-align:left;padding:0.5rem 1rem;border-bottom:1px solid var(--border);color:var(--text3);font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;background:var(--bg0)">To</th>
+        <th style="text-align:left;padding:0.5rem 1rem;border-bottom:1px solid var(--border);color:var(--text3);font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;background:var(--bg0)">Trigger</th>
+        <th style="text-align:left;padding:0.5rem 1rem;border-bottom:1px solid var(--border);color:var(--text3);font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;background:var(--bg0)">Guard Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">DRAFT</td><td style="padding:0.6rem 1rem;color:var(--oracle)">PENDING_SIGNATURES</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">author.finalise()</td><td style="padding:0.6rem 1rem;color:var(--text2)">Conditions defined · Parties registered</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">PENDING_SIGNATURES</td><td style="padding:0.6rem 1rem;color:var(--contract)">ACTIVE</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">allParties.sign()</td><td style="padding:0.6rem 1rem;color:var(--text2)">All EIP-712 sigs valid · KYC cleared</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">ACTIVE</td><td style="padding:0.6rem 1rem;color:var(--ai)">MONITORING</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">oracle.startFeeds()</td><td style="padding:0.6rem 1rem;color:var(--text2)">Oracle adapters configured · First heartbeat</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">MONITORING</td><td style="padding:0.6rem 1rem;color:var(--ai)">TRIGGERED</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">ai.conditionMet(proof)</td><td style="padding:0.6rem 1rem;color:var(--text2)">confidence ≥ 0.95 · ZK proof valid</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">TRIGGERED</td><td style="padding:0.6rem 1rem;color:var(--exec)">EXECUTING</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">block.timestamp &gt; disputeDeadline</td><td style="padding:0.6rem 1rem;color:var(--text2)">No challenge raised in 24hr window</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">TRIGGERED</td><td style="padding:0.6rem 1rem;color:#ef4444">DISPUTING</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">party.raiseChallenge()</td><td style="padding:0.6rem 1rem;color:var(--text2)">Within dispute window · Bond deposited</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:0.6rem 1rem;color:var(--text2)">DISPUTING</td><td style="padding:0.6rem 1rem;color:var(--exec)">EXECUTING</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">panel.resolve(true)</td><td style="padding:0.6rem 1rem;color:var(--text2)">2-of-3 arbitrators confirm condition met</td></tr>
+      <tr><td style="padding:0.6rem 1rem;color:var(--text2)">MONITORING</td><td style="padding:0.6rem 1rem;color:var(--text3)">EXPIRED</td><td style="padding:0.6rem 1rem;color:var(--text);font-family:var(--mono);font-size:11px">keepalive.check()</td><td style="padding:0.6rem 1rem;color:var(--text2)">block.timestamp &gt; expiryDate</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 4: FIRST PRINCIPLES -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="tab-fp" class="content">
+  <div class="section-label">Methodology · Structural Synthesis</div>
+  <div class="section-title">First Principles Derivation</div>
+  <div class="section-desc">Every architectural decision is derived from primitive axioms about contracts, trust, data, and computation. Nothing is added without necessity; nothing is omitted that first principles demand. This is the reasoning trace.</div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem">
+  <div>
+    <div class="section-label" style="margin-bottom:1rem">The 6-Step Derivation</div>
+    <div class="fp-step">
+      <div class="fp-num">P.1</div>
+      <div class="fp-content">
+        <div class="fp-axiom">A contract is a conditional obligation transfer</div>
+        <div class="fp-problem">Primitive structure: {Parties, Conditions, Obligations, Jurisdiction}. Execution is the transfer of obligations when conditions evaluate to true. The contract problem = automated evaluation + trustless execution.</div>
+        <div class="fp-resolution">Architecture requirement: We need a condition evaluation engine, an obligation execution engine, and a trust layer between them.</div>
+      </div>
+    </div>
+    <div class="fp-step">
+      <div class="fp-num">P.2</div>
+      <div class="fp-content">
+        <div class="fp-axiom">Real-world conditions are not boolean</div>
+        <div class="fp-problem">Contract conditions exist on a spectrum: trivially boolean (price &gt; X), threshold-based (prolonged volatility), qualitative (force majeure), multi-factor (market distress), temporal sequences (event ordering). Most commercially interesting conditions are ambiguous.</div>
+        <div class="fp-resolution">Architecture requirement: The evaluation layer must handle continuous, qualitative, and multi-dimensional conditions — a simple oracle is insufficient.</div>
+      </div>
+    </div>
+    <div class="fp-step">
+      <div class="fp-num">P.3</div>
+      <div class="fp-content">
+        <div class="fp-axiom">Oracles solve availability, not interpretation</div>
+        <div class="fp-problem">Chainlink nodes deliver <strong style="color:var(--text)">data facts</strong> ("ETH/USD = $2847 at T"). They cannot evaluate <strong style="color:var(--text)">semantic conditions</strong> ("market experienced significant distress"). The oracle problem has been solved; the interpretation problem has not.</div>
+        <div class="fp-resolution"><strong>Derived component:</strong> AI Interpretation Engine — a layer between oracle data and contract execution that applies judgment to ambiguous conditions.</div>
+      </div>
+    </div>
+    <div class="fp-step">
+      <div class="fp-num">P.4</div>
+      <div class="fp-content">
+        <div class="fp-axiom">AI creates a new trust problem</div>
+        <div class="fp-problem">An LLM can evaluate qualitative conditions, but its inference is a black box. On-chain contracts cannot verify that the AI ran specific weights on specific inputs and produced a specific output. This breaks trustlessness.</div>
+        <div class="fp-resolution"><strong>Derived component:</strong> ZK-ML proof layer (EZKL + Barretenberg) that proves <code style="color:var(--zk);font-size:11px">AI(input_hash) = output_commitment</code> without revealing model weights. AI inference becomes cryptographically verifiable.</div>
+      </div>
+    </div>
+    <div class="fp-step">
+      <div class="fp-num">P.5</div>
+      <div class="fp-content">
+        <div class="fp-axiom">Confidence is not binary — routing is necessary</div>
+        <div class="fp-problem">A single AI evaluation with a single confidence score is insufficient for high-value contracts. Routing decisions must account for: single-model vs. consensus, human oversight thresholds, and the cost of false positives vs. false negatives.</div>
+        <div class="fp-resolution"><strong>Derived component:</strong> Confidence Router with 4 tiers (≥0.95, 0.75-0.94, 0.50-0.74, &lt;0.50) mapping to direct execution, multi-model consensus, extended evaluation, and human arbitration respectively.</div>
+      </div>
+    </div>
+    <div class="fp-step">
+      <div class="fp-num">P.6</div>
+      <div class="fp-content">
+        <div class="fp-axiom">Lifecycle is a Finite State Machine over condition-evaluation history</div>
+        <div class="fp-problem">A contract's lifecycle is the ordered sequence of condition-state pairs. Each transition requires specific oracle evidence, an AI decision, and a ZK proof. Dispute resolution is simply an alternative FSM path with human arbiters as oracle nodes.</div>
+        <div class="fp-resolution"><strong>Derived structure:</strong> 12-state FSM with 18 guarded transitions, each requiring proof validation. Dispute states are first-class states, not error conditions. Human arbitration is an oracle variant, not an exception.</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label" style="margin-bottom:1rem">Design Decisions · Rationale</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="padding:0.9rem;background:var(--surface);border:1px solid var(--border);border-radius:6px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--ai);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Why Barretenberg / UltraPlonk over SNARK?</div>
+        <div style="font-size:0.78rem;color:var(--text2);line-height:1.5">UltraPlonk has no trusted setup requirement (critical for production use). Barretenberg's native Noir integration maps directly to the ZK Identity Proof System already in the stack. Proof size (~2KB) fits in calldata without optimisation.</div>
+      </div>
+      <div style="padding:0.9rem;background:var(--surface);border:1px solid var(--border);border-radius:6px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--oracle);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Why Chainlink DON over custom oracle?</div>
+        <div style="font-size:0.78rem;color:var(--text2);line-height:1.5">31-node quorum with cryptoeconomic security; Chainlink Functions allows custom computation in the DON. CCIP handles cross-chain oracle delivery. Custom adapters extend it without forking security assumptions.</div>
+      </div>
+      <div style="padding:0.9rem;background:var(--surface);border:1px solid var(--border);border-radius:6px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--contract);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Why ERC-1400 + ERC-3643 together?</div>
+        <div style="font-size:0.78rem;color:var(--text2);line-height:1.5">ERC-1400 provides the transfer restriction framework (partitions, controllers, forced transfers). ERC-3643 (T-REX) provides the on-chain identity and compliance layer. Together they satisfy FCA MLR 2017 and FSMA requirements for regulated asset transfers.</div>
+      </div>
+      <div style="padding:0.9rem;background:var(--surface);border:1px solid var(--border);border-radius:6px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--zk);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Why event sourcing for lifecycle?</div>
+        <div style="font-size:0.78rem;color:var(--text2);line-height:1.5">The full contract history — every oracle reading, every AI evaluation, every state transition — is stored as an ordered event log. The current state is a projection of that log. This enables full audit, replay, and regulatory reporting without additional storage.</div>
+      </div>
+      <div style="padding:0.9rem;background:var(--surface);border:1px solid var(--border);border-radius:6px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--exec);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Why 24hr dispute window over immediate execution?</div>
+        <div style="font-size:0.78rem;color:var(--text2);line-height:1.5">Prevents high-confidence-but-wrong AI evaluations from causing irreversible on-chain actions. The dispute window creates a layer of human backstop without requiring constant human oversight. Only contested cases involve humans — the default path is fully automated.</div>
+      </div>
+      <div style="padding:0.9rem;background:var(--surface);border:1px solid var(--border);border-radius:6px;border-color:rgba(139,92,246,0.3)">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--zk);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Ibn Khaldun's ʿAsabiyya → Cryptographic Cohesion</div>
+        <div style="font-size:0.78rem;color:var(--text2);line-height:1.5">The group solidarity that holds institutions together is, in programmable systems, <em style="color:var(--text)">cryptographic cohesion</em> — the shared trust layer that allows autonomous actors to coordinate without a central authority. ZK proofs are the mathematical encoding of ʿasabiyya for the Lex Cryptographia era. Amanah (trusteeship) is the design principle: the system holds value in trust for parties, not for itself.</div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 5: COMPONENTS -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div id="tab-comps" class="content">
+  <div class="section-label">Full Component Specification</div>
+  <div class="section-title">Component Matrix</div>
+  <div class="section-desc">All 22 system components, their layer assignments, technology choices, primary interfaces, and key constraints derived from first principles.</div>
+
+  <table class="comp-table" style="background:var(--bg1)">
+    <thead>
+      <tr>
+        <th style="min-width:200px">Component</th>
+        <th>Layer</th>
+        <th>Technology</th>
+        <th>Interface</th>
+        <th>Key Constraint</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Chainlink DON Adapter</td><td><span class="layer-badge" style="color:var(--oracle);border-color:rgba(0,201,167,0.3);background:rgba(0,201,167,0.06)">L1</span></td><td style="color:var(--text)">Chainlink Functions v1.3</td><td style="color:var(--text)">IOracleAdapter.getLatestRound()</td><td>31-node quorum · 5 min heartbeat</td></tr>
+      <tr><td>Custom Oracle Adapter</td><td><span class="layer-badge" style="color:var(--oracle);border-color:rgba(0,201,167,0.3);background:rgba(0,201,167,0.06)">L1</span></td><td style="color:var(--text)">Node.js + webhooks</td><td style="color:var(--text)">IOracleAdapter (same interface)</td><td>Must implement same IOracleAdapter interface as Chainlink</td></tr>
+      <tr><td>Attestation Engine</td><td><span class="layer-badge" style="color:var(--oracle);border-color:rgba(0,201,167,0.3);background:rgba(0,201,167,0.06)">L1</span></td><td style="color:var(--text)">ECDSA · IPFS · Solidity</td><td style="color:var(--text)">attestDataPoint(bytes32 hash)</td><td>Attestation must be deterministic and reproducible for ZK</td></tr>
+      <tr><td>Condition Parser</td><td><span class="layer-badge" style="color:var(--ai);border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)">L2</span></td><td style="color:var(--text)">Claude Sonnet · TypeScript</td><td style="color:var(--text)">parse(text) → StructuredCondition</td><td>Output must be deterministic for same input (ZK reproducibility)</td></tr>
+      <tr><td>LLM Evaluator</td><td><span class="layer-badge" style="color:var(--ai);border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)">L2</span></td><td style="color:var(--text)">Claude Sonnet API · EZKL</td><td style="color:var(--text)">evaluate(ctx) → EvalResult</td><td>Must use model version pinning for ZK circuit consistency</td></tr>
+      <tr><td>Confidence Router</td><td><span class="layer-badge" style="color:var(--ai);border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)">L2</span></td><td style="color:var(--text)">TypeScript · Solidity</td><td style="color:var(--text)">route(confidence) → RoutingDecision</td><td>Routing thresholds configurable by DAO governance</td></tr>
+      <tr><td>ZK Proof Generator</td><td><span class="layer-badge" style="color:var(--zk);border-color:rgba(139,92,246,0.3);background:rgba(139,92,246,0.06)">L2</span></td><td style="color:var(--text)">EZKL · Barretenberg · Noir</td><td style="color:var(--text)">generateProof(input, output) → Proof</td><td>Proof generation ~30-120s; async pipeline required</td></tr>
+      <tr><td>ZK Proof Verifier</td><td><span class="layer-badge" style="color:var(--zk);border-color:rgba(139,92,246,0.3);background:rgba(139,92,246,0.06)">L2</span></td><td style="color:var(--text)">Solidity · UltraPlonk</td><td style="color:var(--text)">verifyProof(proof, pubInputs) → bool</td><td>Deployed as standalone verifier contract; upgradeable proxy</td></tr>
+      <tr><td>Condition Registry</td><td><span class="layer-badge" style="color:var(--contract);border-color:rgba(59,158,255,0.3);background:rgba(59,158,255,0.06)">L3</span></td><td style="color:var(--text)">Solidity · IPFS</td><td style="color:var(--text)">registerCondition(text, params)</td><td>Conditions immutable post-activation; versioned via content hash</td></tr>
+      <tr><td>Lifecycle FSM</td><td><span class="layer-badge" style="color:var(--contract);border-color:rgba(59,158,255,0.3);background:rgba(59,158,255,0.06)">L3</span></td><td style="color:var(--text)">Solidity · OpenZeppelin</td><td style="color:var(--text)">transition(ContractState, bytes proof)</td><td>All transitions emit events for event sourcing; no silent state changes</td></tr>
+      <tr><td>ERC-1400 Token Module</td><td><span class="layer-badge" style="color:var(--contract);border-color:rgba(59,158,255,0.3);background:rgba(59,158,255,0.06)">L3</span></td><td style="color:var(--text)">Solidity · OpenZeppelin v5</td><td style="color:var(--text)">canTransfer(), transfer(), partition()</td><td>Partition-based transfer restrictions enforced at execution time</td></tr>
+      <tr><td>ERC-3643 Identity Registry</td><td><span class="layer-badge" style="color:var(--contract);border-color:rgba(59,158,255,0.3);background:rgba(59,158,255,0.06)">L3</span></td><td style="color:var(--text)">T-REX Protocol v4</td><td style="color:var(--text)">isVerified(address) → bool</td><td>KYC claims must be valid at both signing and execution time</td></tr>
+      <tr><td>DAO Governance Module</td><td><span class="layer-badge" style="color:var(--contract);border-color:rgba(59,158,255,0.3);background:rgba(59,158,255,0.06)">L3</span></td><td style="color:var(--text)">OpenZeppelin Governor</td><td style="color:var(--text)">propose(), vote(), execute()</td><td>48hr timelock on routing threshold changes; emergency pause bypasses timelock</td></tr>
+      <tr><td>Transaction Builder</td><td><span class="layer-badge" style="color:var(--exec);border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.06)">L4</span></td><td style="color:var(--text)">viem · TypeScript</td><td style="color:var(--text)">buildTx(obligation) → TransactionRequest</td><td>EIP-712 structured data for all execution transactions</td></tr>
+      <tr><td>Multi-sig Gateway</td><td><span class="layer-badge" style="color:var(--exec);border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.06)">L4</span></td><td style="color:var(--text)">Safe{Core} v1.4</td><td style="color:var(--text)">proposeTransaction(), confirmTransaction()</td><td>M-of-N defined per contract; Safe module enforces ZK proof check</td></tr>
+      <tr><td>Gas Optimizer</td><td><span class="layer-badge" style="color:var(--exec);border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.06)">L4</span></td><td style="color:var(--text)">EIP-1559 · wagmi</td><td style="color:var(--text)">estimateGas(), submitWithPriority()</td><td>Retry with gas bump if tx pending &gt;10min; max 3 retries</td></tr>
+      <tr><td>Event Log</td><td><span class="layer-badge" style="color:var(--settle);border-color:rgba(192,132,252,0.3);background:rgba(192,132,252,0.06)">L5</span></td><td style="color:var(--text)">Solidity events · The Graph</td><td style="color:var(--text)">ContractEvent GraphQL subgraph</td><td>All 18 transition events indexed; sub-second query latency</td></tr>
+      <tr><td>ZK Proof Archive</td><td><span class="layer-badge" style="color:var(--settle);border-color:rgba(192,132,252,0.3);background:rgba(192,132,252,0.06)">L5</span></td><td style="color:var(--text)">Calldata · IPFS · Filecoin</td><td style="color:var(--text)">archiveProof(proofId) → CID</td><td>Proofs immutable post-settlement; calldata ensures on-chain availability</td></tr>
+      <tr><td>Regulatory Reporter</td><td><span class="layer-badge" style="color:var(--settle);border-color:rgba(192,132,252,0.3);background:rgba(192,132,252,0.06)">L5</span></td><td style="color:var(--text)">TypeScript · FCA APIs</td><td style="color:var(--text)">generateReport(contractId, period)</td><td>MLR 2017 · FSMA · COBS templates; auto-filed on SETTLED transition</td></tr>
+      <tr><td>Dispute Resolution Module</td><td><span class="layer-badge" style="color:rgba(239,68,68,0.9);border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.06)">L5</span></td><td style="color:var(--text)">Solidity · Safe{Core}</td><td style="color:var(--text)">raiseChallenge(), panelVote(), resolve()</td><td>3-member DAO-elected panel; 2/3 threshold; 7-day resolution window</td></tr>
+      <tr><td>Precedent Registry</td><td><span class="layer-badge" style="color:var(--ai);border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)">L2</span></td><td style="color:var(--text)">IPFS · vector DB</td><td style="color:var(--text)">findSimilar(condition) → Precedent[]</td><td>Feeds AI context assembly; semantic similarity via embedding search</td></tr>
+      <tr><td>Multi-model Consensus</td><td><span class="layer-badge" style="color:var(--ai);border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)">L2</span></td><td style="color:var(--text)">Claude + GPT-4o + Gemini</td><td style="color:var(--text)">consensus(evals[]) → FinalDecision</td><td>All 3 models use identical input hash; majority vote (2/3); all 3 ZK proofs anchored</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const ids = ['arch','ai','lifecycle','fp','comps'];
+    t.classList.toggle('active', ids[i] === id);
+  });
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+const stateData = {
+  DRAFT: { tag:'INITIAL', color:'var(--text2)', entry:'Author invokes contract factory', oracle_required:'None', ai_required:'None', transitions_out:'PENDING_SIGNATURES', transitions_in:'—', solidity:'enum State { DRAFT, ... } · onlyAuthor modifier', notes:'Conditions, parties, and obligations must all be defined before transition' },
+  PENDING: { tag:'SETUP', color:'var(--oracle)', entry:'All conditions and parties finalised by author', oracle_required:'Identity oracle (KYC check)', ai_required:'None', transitions_out:'ACTIVE', transitions_in:'DRAFT', solidity:'Party.sign(EIP712_hash) · allSigned() check', notes:'EIP-712 signatures verified on-chain; KYC claims checked against ERC-3643 registry' },
+  ACTIVE: { tag:'LIVE', color:'var(--contract)', entry:'All party signatures collected and verified', oracle_required:'All configured oracle adapters initialised', ai_required:'None — monitoring only', transitions_out:'MONITORING, PAUSED', transitions_in:'PENDING_SIGNATURES, PAUSED', solidity:'IOracleAdapter.startFeeds() · emit ContractActivated()', notes:'Oracle heartbeat SLA begins; first missed heartbeat triggers alert after 10 min' },
+  MONITORING: { tag:'AI ACTIVE', color:'var(--ai)', entry:'First oracle heartbeat received', oracle_required:'Continuous oracle feeds per condition definition', ai_required:'Periodic evaluation every oracle cycle', transitions_out:'TRIGGERED, EXPIRED, PAUSED', transitions_in:'ACTIVE, DISPUTING (if challenge rejected)', solidity:'AIEvaluator.evaluate() called per oracle update · ZKVerifier.verify()', notes:'AI evaluation frequency configurable (default: per oracle update). ZK proof generated for each evaluation.' },
+  TRIGGERED: { tag:'PENDING EXEC', color:'var(--ai)', entry:'AI evaluation returns met=true with confidence ≥ 0.95 and valid ZK proof', oracle_required:'Final oracle snapshot stored as execution evidence', ai_required:'Evaluation complete; result anchored on-chain', transitions_out:'EXECUTING (after 24hr), DISPUTING (if challenged)', transitions_in:'MONITORING', solidity:'emit ConditionTriggered(evalHash, zkProof) · disputeDeadline = block.timestamp + 86400', notes:'24-hour dispute window. Disputing party must deposit bond proportional to contract value.' },
+  DISPUTING: { tag:'DISPUTED', color:'#ef4444', entry:'Party calls raiseChallenge() within dispute window with bond', oracle_required:'Arbitration may request additional oracle data', ai_required:'AI evaluation re-run with extended context if requested by panel', transitions_out:'ARBITRATION', transitions_in:'TRIGGERED', solidity:'ArbPanel.convene() · disputeBond deposited · emit DisputeRaised()', notes:'Challenging party forfeits bond if challenge unsuccessful. Bond size: 0.5% of contract value (configurable).' },
+  ARBITRATION: { tag:'ARBITRATION', color:'#ef4444', entry:'Arbitration panel convened (DAO-elected 3 members)', oracle_required:'Panel may request fresh oracle data within 7-day window', ai_required:'Full AI reasoning trace and ZK proof presented to panel', transitions_out:'EXECUTING (if met), MONITORING (if not met)', transitions_in:'DISPUTING', solidity:'panelVote() · 2-of-3 threshold · emit ArbitrationResolved()', notes:'Panel reviews ZK proof, oracle evidence, AI reasoning trace. 7-day window. Panel decision is final and non-appealable.' },
+  EXECUTING: { tag:'EXECUTING', color:'var(--exec)', entry:'Dispute window closed without challenge OR arbitration resolved met=true', oracle_required:'None — execution is deterministic at this point', ai_required:'None — decision already made', transitions_out:'SETTLEMENT_PENDING', transitions_in:'TRIGGERED, ARBITRATION', solidity:'MultiSigGateway.execute() · obligations.transfer() · emit ObligationTransferred()', notes:'All obligation transfers batched in a single Safe transaction. Gas estimation run pre-submission.' },
+  SETTLEMENT_PENDING: { tag:'CONFIRMING', color:'var(--exec)', entry:'Execution transactions submitted to mempool', oracle_required:'None', ai_required:'None', transitions_out:'SETTLED', transitions_in:'EXECUTING', solidity:'confirmations >= 12 ? transitionTo(SETTLED) : wait', notes:'Awaiting 12 block confirmations for finality. Automated keepalive checks every block.' },
+  SETTLED: { tag:'TERMINAL', color:'var(--exec)', entry:'12-block confirmation depth reached for all obligation transfers', oracle_required:'None', ai_required:'None', transitions_out:'— (terminal state)', transitions_in:'SETTLEMENT_PENDING', solidity:'archiveContract() · regulatoryReport.file() · emit ContractSettled()', notes:'Regulatory report auto-filed. ZK proofs archived to IPFS/Filecoin. Event log finalized.' },
+  EXPIRED: { tag:'TERMINAL', color:'var(--text2)', entry:'block.timestamp > expiryDate with no TRIGGERED transition', oracle_required:'Final oracle snapshot stored', ai_required:'Final AI evaluation stored', transitions_out:'— (terminal state)', transitions_in:'MONITORING', solidity:'keepalive.checkExpiry() · emit ContractExpired()', notes:'Deposits returned to parties. All oracle data and AI evaluations archived for audit.' },
+  PAUSED: { tag:'GOVERNANCE', color:'var(--zk)', entry:'DAO governance vote reaches quorum to suspend', oracle_required:'Oracle feeds suspended (cost saving)', ai_required:'Suspended', transitions_out:'ACTIVE (by DAO vote)', transitions_in:'ACTIVE, MONITORING', solidity:'GovernanceModule.pause() · timelock: 0 (emergency) or 48h', notes:'Emergency pause bypasses 48hr timelock. Resumption requires full quorum vote.' }
+};
+
+function selectState(state) {
+  document.querySelectorAll('.state-card').forEach(c => c.classList.toggle('selected', c.dataset.state === state));
+  const d = stateData[state];
+  if (!d) return;
+  document.getElementById('state-detail').innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem">
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.1em;padding:3px 9px;border-radius:3px;border:1px solid;color:${d.color};border-color:${d.color};background:${d.color}22">${d.tag}</span>
+      <span style="font-size:1rem;font-weight:600;color:#f0ece0">${state}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:160px 1fr;gap:0.4rem 1.2rem">
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);padding-top:2px">Entry trigger</span><span style="font-size:0.82rem;color:var(--text)">${d.entry}</span>
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);padding-top:2px">Oracle required</span><span style="font-size:0.82rem;color:var(--text)">${d.oracle_required}</span>
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);padding-top:2px">AI required</span><span style="font-size:0.82rem;color:var(--text)">${d.ai_required}</span>
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);padding-top:2px">Transitions out</span><span style="font-size:0.82rem;color:var(--text)">${d.transitions_out}</span>
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);padding-top:2px">Solidity impl</span><span style="font-family:var(--mono);font-size:11px;color:var(--oracle)">${d.solidity}</span>
+      <span style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);padding-top:2px">Notes</span><span style="font-size:0.82rem;color:var(--text2)">${d.notes}</span>
+    </div>
+  `;
+}
+</script>
+
+</body>
+</html>
